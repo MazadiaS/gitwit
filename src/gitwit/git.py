@@ -248,6 +248,49 @@ def parse_diff_stats(diff: str) -> DiffStats:
     )
 
 
+def get_current_branch(path: Path | None = None) -> str:
+    """
+    Get the current branch name.
+
+    Args:
+        path: Repository path. Defaults to current directory.
+
+    Returns:
+        The current branch name.
+    """
+    return get_branch_name(path)
+
+
+def get_default_branch(path: Path | None = None) -> str:
+    """
+    Detect the default branch (main or master).
+
+    Args:
+        path: Repository path. Defaults to current directory.
+
+    Returns:
+        'main' if it exists, otherwise 'master'.
+
+    Raises:
+        GitError: If neither main nor master exists.
+    """
+    # Check if 'main' branch exists
+    try:
+        run_git_command(["rev-parse", "--verify", "main"], cwd=path)
+        return "main"
+    except GitError:
+        pass
+
+    # Check if 'master' branch exists
+    try:
+        run_git_command(["rev-parse", "--verify", "master"], cwd=path)
+        return "master"
+    except GitError:
+        pass
+
+    raise GitError("Could not find default branch (main or master)")
+
+
 def get_recent_commits(count: int = 5, path: Path | None = None) -> list[str]:
     """
     Get recent commit messages for style reference.

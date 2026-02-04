@@ -23,13 +23,16 @@ from .git import (
     NoStagedChangesError,
     NotAGitRepoError,
     commit,
+    get_branch_diff,
+    get_current_branch,
+    get_default_branch,
     get_staged_diff,
     has_staged_changes,
     is_git_repo,
     parse_diff_stats,
     stage_all_changes,
 )
-from .prompts import get_commit_prompt
+from .prompts import get_commit_prompt, get_pr_prompt
 
 
 def style_error(message: str) -> str:
@@ -234,6 +237,149 @@ def commit_cmd(stage_all: bool, yes: bool, dry_run: bool) -> None:
 
         elif action == "n":
             click.echo(style_info("Commit cancelled."))
+            break
+
+
+@main.command(name="pr")
+@click.option("--base", "-b", default=None, help="Base branch to compare against (default: main or master).")
+@click.option("--dry-run", "-n", is_flag=True, help="Show the PR description without copying.")
+def pr_cmd(base: str | None, dry_run: bool) -> None:
+    """Generate a PR title and description from branch diff."""
+    # Check if we're in a git repo
+    if not is_git_repo():
+        click.echo(style_error("Not a git repository."))
+        sys.exit(1)
+
+    # Check configuration
+    if not is_configured():
+        click.echo(style_warning("GitWit is not configured yet."))
+        click.echo()
+        if click.confirm("Would you like to configure it now?"):
+            ctx = click.Context(config)
+            ctx.invoke(interactive_setup)
+        else:
+            click.echo("\nRun 'gitwit config set provider groq' to get started.")
+            sys.exit(1)
+
+    # Get current branch
+    current_branch = get_current_branch()
+    if not current_branch:
+        click.echo(style_error("Could not determine current branch."))
+        sys.exit(1)
+
+    # Detect base branch if not specified
+    if base is None:
+        try:
+            base = get_default_branch()
+        except GitError:
+            click.echo(style_error("Could not detect default branch. Use --base to specify."))
+            sys.exit(1)
+
+    # Check if we're on the base branch
+    if current_branch == base:
+        click.echo(style_error(f"Already on {base} branch. Switch to a feature branch first."))
+        sys.exit(1)
+
+    click.echo(style_info(f"Comparing {current_branch} → {base}"))
+
+    # Get the diff
+    try:
+        diff = get_branch_diff(base)
+    except GitError as e:
+        click.echo(style_error(str(e)))
+        sys.exit(1)
+
+    if not diff.strip():
+        click.echo(style_error(f"No changes between {current_branch} and {base}."))
+        sys.exit(1)
+
+    # Show diff stats
+    stats = parse_diff_stats(diff)
+    click.echo(style_info(
+        f"Analyzing {len(stats.files_changed)} file(s): "
+        f"+{stats.additions} -{stats.deletions}"
+    ))
+
+    # Generate PR description
+    provider = get_provider()
+    model = get_model()
+    click.echo(style_info(f"Generating PR description using {provider} ({model})..."))
+    click.echo()
+
+    try:
+        system_prompt, user_prompt = get_pr_prompt(diff, current_branch)
+        description = generate_sync(system_prompt, user_prompt)
+        description = description.strip()
+
+    except AuthenticationError as e:
+        click.echo(style_error(str(e)))
+        sys.exit(1)
+    except AIError as e:
+        click.echo(style_error(str(e)))
+        sys.exit(1)
+
+    # Display the generated description
+    click.echo(style_commit("=" * 60))
+    click.echo()
+    click.echo(description)
+    click.echo()
+    click.echo(style_commit("=" * 60))
+    click.echo()
+
+    if dry_run:
+        click.echo(style_info("Dry run - PR description displayed above."))
+        return
+
+    # Offer to copy to clipboard
+    click.echo("Options: [c]opy to clipboard, [r]egenerate, [q]uit")
+    action = click.prompt(
+        "Action?",
+        type=click.Choice(["c", "r", "q"], case_sensitive=False),
+        default="c",
+        show_choices=False,
+    )
+
+    while True:
+        if action == "c":
+            # Try to copy to clipboard
+            try:
+                import subprocess
+                process = subprocess.Popen(
+                    ["pbcopy"] if sys.platform == "darwin" else ["xclip", "-selection", "clipboard"],
+                    stdin=subprocess.PIPE
+                )
+                process.communicate(description.encode())
+                click.echo(style_success("Copied to clipboard!"))
+            except Exception:
+                click.echo(style_warning("Could not copy to clipboard. Copy manually from above."))
+            break
+
+        elif action == "r":
+            click.echo()
+            click.echo(style_info("Regenerating..."))
+            try:
+                description = generate_sync(system_prompt, user_prompt)
+                description = description.strip()
+            except AIError as e:
+                click.echo(style_error(str(e)))
+                sys.exit(1)
+
+            click.echo()
+            click.echo(style_commit("=" * 60))
+            click.echo()
+            click.echo(description)
+            click.echo()
+            click.echo(style_commit("=" * 60))
+            click.echo()
+            action = click.prompt(
+                "Action?",
+                type=click.Choice(["c", "r", "q"], case_sensitive=False),
+                default="c",
+                show_choices=False,
+            )
+
+        elif action == "q":
+            click.echo(style_info("Done."))
             break
 
 
