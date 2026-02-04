@@ -5,6 +5,7 @@ AI-powered git commit messages, PR descriptions, and changelogs using **free** A
 ## Features
 
 - Generate conventional commit messages from staged changes
+- Generate PR titles and descriptions from branch diffs
 - Uses free AI APIs: Groq (Llama 3.3), Google Gemini, or local Ollama
 - Simple CLI interface
 - Interactive review: accept, edit, regenerate, or cancel
@@ -73,6 +74,24 @@ gitwit commit -a
 gitwit commit --yes
 gitwit commit -y
 ```
+
+### Generate PR Description
+
+```bash
+# Generate PR description comparing current branch to main/master
+gitwit pr
+
+# Specify base branch
+gitwit pr --base develop
+
+# Preview without clipboard copy
+gitwit pr --dry-run
+```
+
+The PR command will:
+1. Detect your current branch and compare it to main/master
+2. Analyze the diff and generate a title + description
+3. Offer to copy to clipboard, regenerate, or quit
 
 ## License
 
