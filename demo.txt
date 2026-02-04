@@ -1,0 +1,15 @@
+$ gitwit commit
+
+Analyzing 3 file(s): +147 -12
+Generating commit message using groq (llama-3.3-70b-versatile)...
+
+Generated commit message:
+
+  feat(auth): add OAuth2 login with Google provider
+
+Options: [y]es, [e]dit, [r]egenerate, [n]o/cancel
+Accept this message? [y]: y
+
+Committed successfully!
+  [main 8f3a2b1] feat(auth): add OAuth2 login with Google provider
+   3 files changed, 147 insertions(+), 12 deletions(-)

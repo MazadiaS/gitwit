@@ -42,9 +42,9 @@ dev = [
 gitwit = "gitwit.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/gitwit-cli/gitwit"
-Repository = "https://github.com/gitwit-cli/gitwit"
-Issues = "https://github.com/gitwit-cli/gitwit/issues"
+Homepage = "https://github.com/MazadiaS/gitwit"
+Repository = "https://github.com/MazadiaS/gitwit"
+Issues = "https://github.com/MazadiaS/gitwit/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/gitwit"]
